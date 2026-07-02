@@ -1,77 +1,80 @@
-# 1️⃣ Import libraries
 import pandas as pd
 import matplotlib.pyplot as plt
-import seaborn as sns
-import folium
 
-# 2️⃣ Load dataset
+# Load Dataset
 df = pd.read_csv("US_Accidents_March23.csv")
 
-# 3️⃣ Inspect data
-print("Dataset shape:", df.shape)
-print(df.info())
+# Display dataset information
 print(df.head())
+print(df.info())
 
-# 4️⃣ Data Cleaning
-# Handle missing values
-df = df.dropna(subset=['Weather_Condition', 'Start_Time', 'Start_Lat', 'Start_Lng'])
+# Keep only required columns and remove missing values only in them
+df = df[["Start_Time", "Weather_Condition", "Junction", "Severity"]]
+df = df.dropna()
 
-# Convert time column to datetime
-df['Start_Time'] = pd.to_datetime(df['Start_Time'], errors='coerce')
+# Convert Start_Time to datetime
+df["Start_Time"] = pd.to_datetime(
+    df["Start_Time"],
+    format="mixed",
+    errors="coerce"
+)
 
-# Create time-of-day categories
-df['Hour'] = df['Start_Time'].dt.hour
-df['Time_of_Day'] = pd.cut(df['Hour'],
-                           bins=[0,6,12,18,24],
-                           labels=['Night','Morning','Afternoon','Evening'],
-                           right=False)
+# Remove invalid dates
+df = df.dropna(subset=["Start_Time"])
 
-# 5️⃣ Exploratory Analysis
-# Accidents by weather condition
-weather_counts = df['Weather_Condition'].value_counts()
-print("\nAccidents by Weather Condition:\n", weather_counts)
+# Extract Hour
+df["Hour"] = df["Start_Time"].dt.hour
 
-# Accidents by time of day
-time_counts = df['Time_of_Day'].value_counts()
-print("\nAccidents by Time of Day:\n", time_counts)
+# -----------------------------
+# Graph 1 - Accidents by Hour
+# -----------------------------
+hour_counts = df["Hour"].value_counts().sort_index()
 
-# 6️⃣ Visualization
-sns.set(style="darkgrid")
-
-# Weather condition plot
-plt.figure(figsize=(8,5))
-sns.countplot(y='Weather_Condition', data=df,
-              order=df['Weather_Condition'].value_counts().index)
-plt.title('Accidents by Weather Condition')
-plt.xlabel('Count')
-plt.ylabel('Weather Condition')
+plt.figure(figsize=(10,5))
+hour_counts.plot(kind="bar")
+plt.title("Accidents by Hour")
+plt.xlabel("Hour")
+plt.ylabel("Number of Accidents")
 plt.tight_layout()
 plt.show()
 
-# Time of day plot
-plt.figure(figsize=(8,5))
-sns.countplot(x='Time_of_Day', data=df,
-              order=['Morning','Afternoon','Evening','Night'])
-plt.title('Accidents by Time of Day')
-plt.xlabel('Time of Day')
-plt.ylabel('Count')
+# -----------------------------
+# Graph 2 - Top Weather Conditions
+# -----------------------------
+weather = df["Weather_Condition"].value_counts().head(10)
+
+plt.figure(figsize=(10,5))
+weather.plot(kind="bar")
+plt.title("Top 10 Weather Conditions")
+plt.xlabel("Weather Condition")
+plt.ylabel("Number of Accidents")
+plt.xticks(rotation=45)
 plt.tight_layout()
 plt.show()
 
-# 7️⃣ Hotspot Visualization
-map_accidents = folium.Map(location=[df['Start_Lat'].mean(), df['Start_Lng'].mean()], zoom_start=5)
+# -----------------------------
+# Graph 3 - Junction Accidents
+# -----------------------------
+junction = df["Junction"].value_counts()
 
-for _, row in df.iterrows():
-    folium.CircleMarker(location=[row['Start_Lat'], row['Start_Lng']],
-                        radius=1.5,
-                        color='red',
-                        fill=True,
-                        fill_opacity=0.5).add_to(map_accidents)
+plt.figure(figsize=(6,6))
+junction.plot(kind="pie", autopct="%1.1f%%")
+plt.title("Accidents Near Junction")
+plt.ylabel("")
+plt.tight_layout()
+plt.show()
 
-map_accidents.save('accident_hotspots.html')
-print("✅ Hotspot map saved as 'accident_hotspots.html'")
+# -----------------------------
+# Graph 4 - Severity Distribution
+# -----------------------------
+severity = df["Severity"].value_counts().sort_index()
 
-# 8️⃣ Insights Summary
-print("\n--- Insights Summary ---")
-print("• Most accidents occur during:", time_counts.idxmax())
-print("• Weather condition with highest accidents:", weather_counts.idxmax())
+plt.figure(figsize=(6,4))
+severity.plot(kind="bar")
+plt.title("Accident Severity")
+plt.xlabel("Severity Level")
+plt.ylabel("Count")
+plt.tight_layout()
+plt.show()
+
+print("Analysis Completed Successfully!")
